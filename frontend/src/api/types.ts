@@ -247,6 +247,8 @@ export interface RiskConfig {
   min_cash_ratio: number;
   /** 매수 후 최소 보유 일수 — 그 전에는 매도 금지 (손절·익절 예외, D-64). 예전 서버에는 없다 */
   min_hold_days?: number;
+  /** 하루에 매수할 수 있는 종목 수 (0 = 제한 없음). 예전 서버에는 없다 */
+  max_buy_symbols_per_day?: number;
   allow_new_buys: boolean;
 }
 

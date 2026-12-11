@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from app.brokers.base import (
     TERMINAL,
@@ -128,6 +128,23 @@ class OrderManager:
                 .group_by(Order.symbol)
             )
             return {sym: _aware(ts) for sym, ts in rows}
+
+    def bought_since(self, since: datetime) -> set[str]:
+        """`since` 이후 매수 주문을 낸 종목 (거절된 주문 제외) — 하루 매수 종목 수 한도용."""
+        with self.db.session() as s:
+            rows = s.scalars(
+                select(Order.symbol)
+                .where(
+                    Order.side == "BUY",
+                    Order.created_at >= since,
+                    Order.status != "REJECTED",
+                    or_(
+                        Order.status != "CANCELED", Order.filled_qty > 0
+                    ),  # 체결 없이 취소된 주문은 세지 않는다
+                )
+                .distinct()
+            )
+            return set(rows)
 
     # ------------------------------------------------------------ 제출
     async def submit(

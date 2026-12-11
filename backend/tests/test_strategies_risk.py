@@ -110,6 +110,7 @@ def _ctx(
         last_order_at=kw.get("last", {}),
         start_of_day_equity=sod or bal.equity,
         killed=kw.get("killed", False),
+        bought_today=kw.get("bought", set()),
     )
 
 
@@ -219,3 +220,15 @@ def test_min_hold_days_blocks_early_sells_but_not_stop_loss() -> None:
     crash = Position("AAA", "AAA", 10, 10_000, 7_900, None, opened)
     exits = rm.exit_intents([crash])
     assert exits and exits[0].forced and rm.check(exits[0], _ctx(positions=[crash])).allowed
+
+
+def test_max_buy_symbols_per_day() -> None:
+    """하루 매수 종목 수 한도: 오늘 이미 산 종목의 추가 매수와 매도는 막지 않는다. 0 이면 제한 없음."""
+    rm = RiskManager(RiskConfig(min_cash_ratio=0, max_buy_symbols_per_day=2), MarketCalendar())
+    assert rm.check(buy(1, sym="C"), _ctx(bought={"A"})).allowed
+    full = {"A", "B"}
+    assert rm.check(buy(1, sym="C"), _ctx(bought=full)).rule == "daily_buys"
+    assert rm.check(buy(1, sym="B"), _ctx(bought=full)).allowed
+    held = [_pos("C", 5, 10_000, 10_000)]
+    assert rm.check(OrderIntent("C", "SELL", 5, 10_000), _ctx(positions=held, bought=full)).allowed
+    assert RM.check(buy(1, sym="C"), _ctx(bought={"A", "B", "D", "E"})).allowed

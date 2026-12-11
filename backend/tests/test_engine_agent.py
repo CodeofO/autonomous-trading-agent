@@ -460,3 +460,16 @@ async def test_holding_still_missing_after_bounce_falls_back_to_hold(tmp_path: P
             select(AgentDecision).where(AgentDecision.run_id == run_id, AgentDecision.symbol == "005380")
         )
     assert d is not None and d.action == "HOLD" and "언급하지 않아" in d.rationale
+
+
+async def test_daily_buy_symbol_limit_counts_todays_orders(tmp_path: Path) -> None:
+    """엔진이 오늘 낸 매수 주문을 세어 한도를 넘는 새 종목 매수를 막는다."""
+    from app.risk.rules import OrderIntent
+
+    c = make(tmp_path)
+    c.engine.set_risk_config(c.engine.risk_config().model_copy(update={"max_buy_symbols_per_day": 1}))
+    first, d1 = await c.engine.orders.submit(OrderIntent("005930", "BUY", 1, 70_000.0))
+    assert first is not None and d1.allowed
+    second, d2 = await c.engine.orders.submit(OrderIntent("000660", "BUY", 1, 150_000.0))
+    assert second is None or second.status == "REJECTED"
+    assert d2.rule == "daily_buys"

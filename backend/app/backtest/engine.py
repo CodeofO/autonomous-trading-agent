@@ -114,6 +114,7 @@ async def run_backtest(
             open_order_symbols=orders.open_symbols(),
             last_order_at=orders.last_order_times(),
             start_of_day_equity=sod[day],
+            bought_today=orders.bought_since(datetime.combine(clock.now().date(), time.min, KST)),
         )
 
     orders = OrderManager(db, broker, rm, hub, ctx)

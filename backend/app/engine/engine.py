@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from datetime import date, datetime, timedelta
+from datetime import time as dtime
 from typing import Any
 
 from sqlalchemy import select
@@ -111,14 +112,17 @@ class TradingEngine:
 
     async def risk_context(self) -> RiskContext:
         bal, positions = await self.broker.account()  # 보유 종목 평가는 한 번만 (B1)
+        now = self.clock.now()
+        day_start = datetime.combine(self.cal.local_date(now), dtime.min, self.cal.tz)
         return RiskContext(
-            now=self.clock.now(),
+            now=now,
             balance=bal,
             positions=positions,
             open_order_symbols=self.orders.open_symbols(),
             last_order_at=self.orders.last_order_times(),
             start_of_day_equity=self.start_of_day_equity(bal.equity),
             killed=self.status == KILLED,
+            bought_today=self.orders.bought_since(day_start),
         )
 
     def order_window(self) -> str:

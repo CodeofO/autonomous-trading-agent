@@ -33,6 +33,12 @@ class RiskConfig(BaseModel):
         le=730,
         description="매수 후 최소 보유 일수(달력 기준) — 그 전에는 매도 금지, 손절·익절은 예외 (D-64)",
     )
+    max_buy_symbols_per_day: int = Field(
+        0,
+        ge=0,
+        le=100,
+        description="하루에 매수할 수 있는 종목 수 (0 = 제한 없음) — 같은 날 이미 산 종목의 추가 매수는 세지 않는다",
+    )
     allow_new_buys: bool = True
 
 
@@ -55,6 +61,7 @@ class RiskContext:
     last_order_at: dict[str, datetime]
     start_of_day_equity: float
     killed: bool = False
+    bought_today: set[str] = field(default_factory=set)  # 오늘(현지 날짜) 매수 주문을 낸 종목
 
 
 @dataclass
@@ -130,6 +137,15 @@ class RiskManager:
         if pnl <= c.daily_loss_limit:
             return block(
                 "daily_loss", f"당일 손실 {pnl:.2%} ≤ 한도 {c.daily_loss_limit:.0%} → 당일 신규 매수 중단"
+            )
+        if (
+            c.max_buy_symbols_per_day > 0
+            and it.symbol not in ctx.bought_today
+            and len(ctx.bought_today) >= c.max_buy_symbols_per_day
+        ):
+            return block(
+                "daily_buys",
+                f"하루 매수 종목 수 한도({c.max_buy_symbols_per_day}종목) 도달 — 오늘은 새 종목을 사지 않아요",
             )
         if it.symbol not in held and len(held) >= c.max_positions:
             return block("max_positions", f"최대 보유 종목 수({c.max_positions}) 도달")

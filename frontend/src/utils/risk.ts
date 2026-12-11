@@ -11,6 +11,7 @@ export const RISK_FIELDS: { key: keyof RiskConfig; label: string; pct?: boolean;
   { key: "max_positions", label: "최대 보유 종목 수", hint: "예: 10" },
   { key: "min_cash_ratio", label: "최소 현금 비중", pct: true, hint: "예: 5" },
   { key: "min_hold_days", label: "매수 후 최소 보유 일수 (손절·익절 예외)", hint: "0 = 제한 없음" },
+  { key: "max_buy_symbols_per_day", label: "하루 매수 종목 수", hint: "0 = 제한 없음" },
 ];
 
 /** 전략 리스크 기본값 한 줄 (전략 실험실·리스크 화면) */
@@ -43,6 +44,15 @@ export function validateRisk(v: Record<string, number>): string | null {
     !(v.min_hold_days >= 0 && v.min_hold_days <= 730 && Number.isInteger(v.min_hold_days))
   )
     return "최소 보유 일수는 0~730 사이의 정수여야 해요";
+  if (
+    v.max_buy_symbols_per_day != null &&
+    !(
+      v.max_buy_symbols_per_day >= 0 &&
+      v.max_buy_symbols_per_day <= 100 &&
+      Number.isInteger(v.max_buy_symbols_per_day)
+    )
+  )
+    return "하루 매수 종목 수는 0~100 사이의 정수여야 해요";
   return null;
 }
 
